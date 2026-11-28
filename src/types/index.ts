@@ -372,6 +372,22 @@ export interface SyncSettings {
   supabase?: SupabaseSettings;
 }
 
+export type FocusModeType = 'focus' | 'short_break' | 'long_break';
+
+export interface FocusSessionState {
+  status: 'idle' | 'running' | 'paused';
+  mode: FocusModeType;
+  durationSeconds: number;
+  remainingSeconds: number;
+  endTimestampMs?: number;
+  label: string;
+  linkedTaskId?: string;
+  linkedAreaId?: string;
+  completedSessionsToday: number;
+  completedMinutesToday: number;
+  lastSessionDate?: string;
+}
+
 export interface UserSettings {
   userName: string;
   theme: 'light' | 'dark' | 'system';
@@ -379,6 +395,11 @@ export interface UserSettings {
   greeting: string;
   pinEnabled?: boolean;
   pinCode?: string;
+  soundEnabled?: boolean;
+  focusDefaults?: {
+    focusMinutes: number;
+    breakMinutes: number;
+  };
   hasCompletedTutorial?: boolean;
   syncSettings?: SyncSettings;
   homeSections: {
@@ -393,6 +414,7 @@ export interface UserSettings {
 export type ViewType = 
   | 'home'
   | 'today'
+  | 'focus'
   | 'journal'
   | 'calendar'
   | 'tasks'
@@ -402,6 +424,7 @@ export type ViewType =
   | 'heatmap'
   | 'projects'
   | 'reviews'
+  | 'plan-vs-reality'
   | 'inbox'
   | 'academics'
   | 'gym'

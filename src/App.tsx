@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { Toaster } from 'sonner';
 import { useStore } from './store/useStore';
 import { Sidebar } from './components/layout/Sidebar';
 import { BottomNav } from './components/layout/BottomNav';
@@ -8,11 +10,13 @@ import { GlobalSearchModal } from './components/common/GlobalSearchModal';
 import { NewAreaModal } from './components/common/NewAreaModal';
 import { PinLockScreen } from './components/common/PinLockScreen';
 import { UserSetupModal } from './components/common/UserSetupModal';
+import { soundManager } from './utils/soundUtils';
 
 // Views & Areas
 import { 
   HomeView, 
   TodayView, 
+  FocusView,
   JournalView, 
   CalendarView, 
   TasksView, 
@@ -22,6 +26,7 @@ import {
   HeatmapView, 
   ProjectsView, 
   ReviewsView, 
+  PlanVsRealityView,
   InboxView, 
   ArchiveView, 
   AreasView, 
@@ -36,16 +41,42 @@ import {
 } from './components/areas';
 
 export const App: React.FC = () => {
-  const { currentView, userSettings } = useStore();
+  const { currentView, selectedCustomAreaId, userSettings, setCurrentView } = useStore();
   const [isLocked, setIsLocked] = useState(true);
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
-    // Sync dark mode class on mount based on user settings
-    if (userSettings.theme === 'dark' || (userSettings.theme as string) === 'pitch-obsidian') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    soundManager.setEnabled(userSettings.soundEnabled !== false);
+  }, [userSettings.soundEnabled]);
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setCurrentView('focus');
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [setCurrentView]);
+
+  useEffect(() => {
+    // Sync dark mode class on mount and system theme changes
+    const applyTheme = () => {
+      const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const shouldBeDark =
+        userSettings.theme === 'dark' ||
+        (userSettings.theme as string) === 'pitch-obsidian' ||
+        (userSettings.theme === 'system' && prefersDark);
+      document.documentElement.classList.toggle('dark', shouldBeDark);
+      setResolvedTheme(shouldBeDark ? 'dark' : 'light');
+    };
+
+    applyTheme();
+    if (userSettings.theme !== 'system' || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', applyTheme);
+    return () => mq.removeEventListener('change', applyTheme);
   }, [userSettings.theme]);
 
   // 1st Time User Setup (Username creation)
@@ -63,6 +94,7 @@ export const App: React.FC = () => {
     switch (currentView) {
       case 'home': return <HomeView />;
       case 'today': return <TodayView />;
+      case 'focus': return <FocusView />;
       case 'journal': return <JournalView />;
       case 'calendar': return <CalendarView />;
       case 'tasks': return <TasksView />;
@@ -72,6 +104,7 @@ export const App: React.FC = () => {
       case 'heatmap': return <HeatmapView />;
       case 'projects': return <ProjectsView />;
       case 'reviews': return <ReviewsView />;
+      case 'plan-vs-reality': return <PlanVsRealityView />;
       case 'inbox': return <InboxView />;
       case 'academics': return <AcademicsArea />;
       case 'gym': return <GymArea />;
@@ -85,30 +118,45 @@ export const App: React.FC = () => {
     }
   };
 
+  const activeRouteKey = currentView === 'custom-area' ? `custom-${selectedCustomAreaId || 'none'}` : currentView;
+
   return (
-    <div className="flex h-screen bg-warm-bg dark:bg-warm-bg-dark text-primary-text dark:text-primary-text-dark font-sans overflow-hidden">
-      {/* Desktop Persistent Sidebar */}
-      <div className="hidden md:block">
-        <Sidebar />
+    <MotionConfig reducedMotion="user">
+      <div className="flex h-screen bg-warm-bg dark:bg-warm-bg-dark text-primary-text dark:text-primary-text-dark font-sans overflow-hidden">
+        {/* Desktop Persistent Sidebar */}
+        <div className="hidden md:block">
+          <Sidebar />
+        </div>
+
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
+          <Header />
+          
+          <main className="flex-1 overflow-y-auto px-4 sm:px-8 pb-20 md:pb-8">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeRouteKey}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {renderCurrentView()}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+
+          {/* Mobile Navigation */}
+          <BottomNav />
+        </div>
+
+        {/* Global Modals & Toasts */}
+        <QuickCaptureModal />
+        <GlobalSearchModal />
+        <NewAreaModal />
+        <Toaster position="bottom-right" richColors closeButton theme={resolvedTheme} />
       </div>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
-        <Header />
-        
-        <main className="flex-1 overflow-y-auto px-4 sm:px-8 pb-20 md:pb-8">
-          {renderCurrentView()}
-        </main>
-
-        {/* Mobile Navigation */}
-        <BottomNav />
-      </div>
-
-      {/* Global Modals */}
-      <QuickCaptureModal />
-      <GlobalSearchModal />
-      <NewAreaModal />
-    </div>
+    </MotionConfig>
   );
 };
 

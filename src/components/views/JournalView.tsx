@@ -21,11 +21,13 @@ import {
   Clock,
   Eye,
   Edit3,
-  Columns
+  Columns,
+  Download
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useStore } from '../../store/useStore';
 
-type EditorViewMode = 'write' | 'read';
+type EditorViewMode = 'write' | 'split' | 'read';
 
 export const JournalView: React.FC = () => {
   const { 
@@ -66,17 +68,13 @@ export const JournalView: React.FC = () => {
   const readTimeMin = Math.max(1, Math.ceil(wordCount / 200));
 
   const handleCreateNewEntry = () => {
-    addJournalEntry({
+    const newId = addJournalEntry({
       title: '',
       content: '',
       mood: 7,
       tags: []
     });
-    setTimeout(() => {
-      if (journalEntries && journalEntries.length > 0) {
-        setActiveEntryId(journalEntries[0].id);
-      }
-    }, 50);
+    setActiveEntryId(newId);
   };
 
   const handleAddTag = () => {
@@ -133,63 +131,116 @@ export const JournalView: React.FC = () => {
     const lines = markdown.split('\n');
     let html = '';
     let inList = false;
+    let inCodeBlock = false;
+    let codeLines: string[] = [];
+
+    const closeListIfOpen = () => {
+      if (inList) {
+        html += '</ul>';
+        inList = false;
+      }
+    };
 
     lines.forEach((line) => {
+      if (line.trim().startsWith('```')) {
+        closeListIfOpen();
+        if (!inCodeBlock) {
+          inCodeBlock = true;
+          codeLines = [];
+        } else {
+          const escapedCode = codeLines
+            .join('\n')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          html += `<pre class="my-3 p-3.5 rounded-xl bg-warm-subtle dark:bg-zinc-900 border border-warm-border dark:border-zinc-800 overflow-x-auto text-xs font-mono leading-relaxed text-primary-text dark:text-zinc-100"><code>${escapedCode}</code></pre>`;
+          inCodeBlock = false;
+          codeLines = [];
+        }
+        return;
+      }
+
+      if (inCodeBlock) {
+        codeLines.push(line);
+        return;
+      }
+
       let formattedLine = line
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
-      // Inline Bold and Italic
+      // Inline Bold, Italic, and Inline Code
       formattedLine = formattedLine.replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>');
       formattedLine = formattedLine.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
       formattedLine = formattedLine.replace(/\*(.*?)\*/g, '<em>$1</em>');
-      formattedLine = formattedLine.replace(/`(.*?)`/g, '<code class="bg-warm-subtle dark:bg-zinc-800 px-1.5 py-0.5 rounded text-xs font-mono text-sage-600 font-bold">$1</code>');
+      formattedLine = formattedLine.replace(/`(.*?)`/g, '<code class="bg-warm-subtle dark:bg-zinc-800 px-1.5 py-0.5 rounded text-xs font-mono text-sage-600 dark:text-sage-300 font-semibold">$1</code>');
 
-      // Headings
-      if (formattedLine.startsWith('# ')) {
-        if (inList) { html += '</ul>'; inList = false; }
+      if (formattedLine.trim() === '---' || formattedLine.trim() === '***') {
+        closeListIfOpen();
+        html += '<hr class="my-4 border-warm-border dark:border-warm-border-dark" />';
+      } else if (formattedLine.startsWith('# ')) {
+        closeListIfOpen();
         html += `<h1 class="font-serif text-2xl font-bold mt-4 mb-2 text-primary-text dark:text-white">${formattedLine.slice(2)}</h1>`;
       } else if (formattedLine.startsWith('## ')) {
-        if (inList) { html += '</ul>'; inList = false; }
+        closeListIfOpen();
         html += `<h2 class="font-serif text-xl font-bold mt-3 mb-2 text-primary-text dark:text-white">${formattedLine.slice(3)}</h2>`;
       } else if (formattedLine.startsWith('### ')) {
-        if (inList) { html += '</ul>'; inList = false; }
+        closeListIfOpen();
         html += `<h3 class="font-serif text-lg font-bold mt-2 mb-1 text-primary-text dark:text-white">${formattedLine.slice(4)}</h3>`;
-      } 
-      // Blockquotes
-      else if (formattedLine.startsWith('&gt; ') || formattedLine.startsWith('> ')) {
-        if (inList) { html += '</ul>'; inList = false; }
+      } else if (formattedLine.startsWith('&gt; ') || formattedLine.startsWith('> ')) {
+        closeListIfOpen();
         html += `<blockquote class="border-l-2 border-sage-500 pl-4 py-1 my-2 text-primary-secondary italic bg-sage-500/5 rounded-r-lg">${formattedLine.replace(/^(&gt;|>)\s?/, '')}</blockquote>`;
-      }
-      // Checkbox list
-      else if (formattedLine.startsWith('- [ ] ') || formattedLine.startsWith('- [x] ')) {
-        if (inList) { html += '</ul>'; inList = false; }
-        const isChecked = formattedLine.startsWith('- [x] ');
+      } else if (formattedLine.startsWith('- [ ] ') || formattedLine.startsWith('- [x] ') || formattedLine.startsWith('- [X] ')) {
+        closeListIfOpen();
+        const isChecked = formattedLine.startsWith('- [x] ') || formattedLine.startsWith('- [X] ');
         const text = formattedLine.slice(6);
-        html += `<div className="flex items-center gap-2 my-1.5 text-sm">
-          <span class="w-4 h-4 rounded border flex items-center justify-center text-xs ${isChecked ? 'bg-sage-500 text-white border-sage-500 font-bold' : 'border-warm-border'}">${isChecked ? '✓' : ''}</span>
+        html += `<div class="flex items-center gap-2 my-1.5 text-sm">
+          <span class="w-4 h-4 rounded border flex items-center justify-center text-xs shrink-0 ${isChecked ? 'bg-sage-500 text-white border-sage-500 font-bold' : 'border-warm-border dark:border-zinc-700'}">${isChecked ? '✓' : ''}</span>
           <span class="${isChecked ? 'line-through opacity-60' : ''}">${text}</span>
         </div>`;
-      }
-      // Bullet List
-      else if (formattedLine.startsWith('- ') || formattedLine.startsWith('* ')) {
+      } else if (formattedLine.startsWith('- ') || formattedLine.startsWith('* ')) {
         if (!inList) { html += '<ul class="list-disc list-inside space-y-1 my-2 text-sm">'; inList = true; }
         html += `<li>${formattedLine.slice(2)}</li>`;
-      }
-      // Paragraph
-      else {
-        if (inList) { html += '</ul>'; inList = false; }
+      } else {
+        closeListIfOpen();
         if (formattedLine.trim() === '') {
-          html += '<div className="h-3"></div>';
+          html += '<div class="h-3"></div>';
         } else {
           html += `<p class="text-sm leading-relaxed my-1.5 text-primary-text dark:text-zinc-200">${formattedLine}</p>`;
         }
       }
     });
 
-    if (inList) html += '</ul>';
+    if (inCodeBlock && codeLines.length > 0) {
+      const escapedCode = codeLines
+        .join('\n')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      html += `<pre class="my-3 p-3.5 rounded-xl bg-warm-subtle dark:bg-zinc-900 border border-warm-border dark:border-zinc-800 overflow-x-auto text-xs font-mono leading-relaxed text-primary-text dark:text-zinc-100"><code>${escapedCode}</code></pre>`;
+    }
+
+    closeListIfOpen();
     return html;
+  };
+
+  const handleExportMarkdown = () => {
+    if (!activeEntry) return;
+    const safeTitle = (activeEntry.title || 'untitled-entry')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const tagsLine = activeEntry.tags && activeEntry.tags.length > 0 ? `tags: [${activeEntry.tags.join(', ')}]\n` : '';
+    const md = `---\ntitle: "${(activeEntry.title || 'Untitled Entry').replace(/"/g, '\\"')}"\ndate: ${activeEntry.createdAt}\nmood: ${activeEntry.mood ?? 7}/10\n${tagsLine}---\n\n# ${activeEntry.title || 'Untitled Entry'}\n\n${activeEntry.content}\n`;
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeTitle || 'journal-entry'}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Exported journal entry as Markdown');
   };
 
   return (
@@ -201,7 +252,7 @@ export const JournalView: React.FC = () => {
           <h1 className="font-serif text-3xl font-semibold text-primary-text dark:text-white tracking-tight">
             Journal
           </h1>
-          <span className="text-xs font-mono text-primary-secondary pt-1">
+          <span className="text-xs tabular-nums text-primary-secondary pt-1">
             ({(journalEntries || []).length})
           </span>
         </div>
@@ -209,7 +260,7 @@ export const JournalView: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsFocusMode(!isFocusMode)}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-warm-border dark:border-warm-border-dark text-xs font-mono text-primary-secondary hover:text-primary-text dark:hover:text-white transition-quiet"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-warm-border dark:border-warm-border-dark text-xs text-primary-secondary hover:text-primary-text dark:hover:text-white transition-quiet"
             title="Focus Writing Mode"
           >
             {isFocusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -247,7 +298,7 @@ export const JournalView: React.FC = () => {
               <div className="flex flex-wrap gap-1 pb-2 border-b border-warm-border dark:border-warm-border-dark/60">
                 <button
                   onClick={() => setSelectedTag(null)}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono transition-quiet ${
+                  className={`px-2 py-0.5 rounded-full text-[10px] transition-quiet ${
                     selectedTag === null ? 'bg-sage-500 text-white font-semibold' : 'bg-warm-subtle dark:bg-warm-subtle-dark text-primary-secondary'
                   }`}
                 >
@@ -257,7 +308,7 @@ export const JournalView: React.FC = () => {
                   <button
                     key={tag}
                     onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono transition-quiet ${
+                    className={`px-2 py-0.5 rounded-full text-[10px] transition-quiet ${
                       selectedTag === tag ? 'bg-sage-500 text-white font-semibold' : 'bg-warm-subtle dark:bg-warm-subtle-dark text-primary-secondary'
                     }`}
                   >
@@ -269,7 +320,7 @@ export const JournalView: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {filteredEntries.length === 0 ? (
-                <div className="p-6 text-center text-xs font-mono text-primary-secondary">
+                <div className="p-6 text-center text-xs text-primary-secondary">
                   No entries found.
                 </div>
               ) : (
@@ -285,7 +336,7 @@ export const JournalView: React.FC = () => {
                           : 'border-warm-border dark:border-warm-border-dark hover:border-sage-500/30 text-primary-text dark:text-white'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-primary-secondary">
+                      <div className="flex items-center justify-between text-[10px] tabular-nums text-primary-secondary">
                         <span>{format(new Date(entry.createdAt), 'MMM d, yyyy')}</span>
                         {entry.mood && <span className="opacity-75">Mood {entry.mood}/10</span>}
                       </div>
@@ -309,7 +360,7 @@ export const JournalView: React.FC = () => {
             <>
               {/* Header & Actions */}
               <div className="space-y-4 border-b border-warm-border dark:border-warm-border-dark pb-4">
-                <div className="flex items-center justify-between text-xs font-mono text-primary-secondary">
+                <div className="flex items-center justify-between text-xs tabular-nums text-primary-secondary">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-sage-500" />
@@ -323,6 +374,15 @@ export const JournalView: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleExportMarkdown}
+                      className="p-1.5 text-primary-secondary hover:text-sage-600 dark:hover:text-sage-300 transition-quiet"
+                      title="Export as Markdown (.md)"
+                      aria-label="Export entry as Markdown"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => {
                         if (confirm('Delete this journal entry?')) {
@@ -348,7 +408,7 @@ export const JournalView: React.FC = () => {
                 />
 
                 {/* Real-time Formatting Toolbar & View Mode Switcher */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warm-border/60 dark:border-warm-border-dark/60 text-xs font-mono text-primary-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warm-border/60 dark:border-warm-border-dark/60 text-xs text-primary-secondary">
                   
                   {/* Formatting Buttons */}
                   <div className="flex items-center gap-1">
@@ -379,30 +439,41 @@ export const JournalView: React.FC = () => {
                     </button>
                   </div>
 
-                  {/* Mode Switcher: Write vs Read */}
+                  {/* Mode Switcher: Write vs Split vs Read */}
                   <div className="flex items-center gap-1 p-0.5 rounded-lg bg-warm-subtle/60 dark:bg-warm-subtle-dark/60 border border-warm-border/60 dark:border-warm-border-dark/60">
                     <button
+                      type="button"
                       onClick={() => setEditorMode('write')}
-                      className={`px-3 py-1 rounded-md text-xs font-mono flex items-center gap-1.5 transition-quiet ${
+                      className={`px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 transition-quiet ${
                         editorMode === 'write' ? 'bg-sage-500 text-white font-bold shadow-xs' : 'text-primary-secondary hover:text-primary-text'
                       }`}
                     >
-                      <Edit3 className="w-3.5 h-3.5" /> Write Mode
+                      <Edit3 className="w-3.5 h-3.5" /> Write
                     </button>
                     <button
+                      type="button"
+                      onClick={() => setEditorMode('split')}
+                      className={`hidden sm:flex px-2.5 py-1 rounded-md text-xs items-center gap-1.5 transition-quiet ${
+                        editorMode === 'split' ? 'bg-sage-500 text-white font-bold shadow-xs' : 'text-primary-secondary hover:text-primary-text'
+                      }`}
+                    >
+                      <Columns className="w-3.5 h-3.5" /> Split
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setEditorMode('read')}
-                      className={`px-3 py-1 rounded-md text-xs font-mono flex items-center gap-1.5 transition-quiet ${
+                      className={`px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 transition-quiet ${
                         editorMode === 'read' ? 'bg-sage-500 text-white font-bold shadow-xs' : 'text-primary-secondary hover:text-primary-text'
                       }`}
                     >
-                      <Eye className="w-3.5 h-3.5" /> Read Mode
+                      <Eye className="w-3.5 h-3.5" /> Read
                     </button>
                   </div>
 
                 </div>
               </div>
 
-              {/* Main Content Area: Write vs Read */}
+              {/* Main Content Area: Write vs Split vs Read */}
               <div className="flex-1 min-h-[400px]">
                 {editorMode === 'write' ? (
                   <textarea
@@ -412,6 +483,20 @@ export const JournalView: React.FC = () => {
                     placeholder="Write your reflection freely here..."
                     className="w-full h-full min-h-[380px] bg-transparent font-sans text-base leading-relaxed text-primary-text dark:text-zinc-200 placeholder-primary-secondary focus:outline-none resize-none"
                   />
+                ) : editorMode === 'split' ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 min-h-[380px]">
+                    <textarea
+                      ref={textareaRef}
+                      value={activeEntry.content}
+                      onChange={(e) => updateJournalEntry(activeEntry.id, { content: e.target.value })}
+                      placeholder="Write your reflection freely here..."
+                      className="w-full h-full min-h-[380px] bg-transparent font-sans text-sm leading-relaxed text-primary-text dark:text-zinc-200 placeholder-primary-secondary focus:outline-none resize-none border-b lg:border-b-0 lg:border-r border-warm-border/60 dark:border-warm-border-dark/60 pb-4 lg:pb-0 lg:pr-4"
+                    />
+                    <div
+                      className="w-full h-full min-h-[380px] prose dark:prose-invert max-w-none text-primary-text dark:text-zinc-200 overflow-y-auto leading-relaxed"
+                      dangerouslySetInnerHTML={{ __html: renderMarkdownHTML(activeEntry.content) }}
+                    />
+                  </div>
                 ) : (
                   <div
                     className="w-full h-full min-h-[380px] prose dark:prose-invert max-w-none text-primary-text dark:text-zinc-200 overflow-y-auto leading-relaxed"
@@ -421,7 +506,7 @@ export const JournalView: React.FC = () => {
               </div>
 
               {/* Footer Metadata Bar */}
-              <div className="pt-4 border-t border-warm-border dark:border-warm-border-dark flex items-center justify-between text-xs font-mono">
+              <div className="pt-4 border-t border-warm-border dark:border-warm-border-dark flex items-center justify-between text-xs">
                 {/* Tags */}
                 <div className="flex items-center gap-2 flex-wrap">
                   <Tag className="w-3.5 h-3.5 text-sage-500" />
@@ -448,7 +533,7 @@ export const JournalView: React.FC = () => {
                   <select
                     value={activeEntry.mood || 7}
                     onChange={(e) => updateJournalEntry(activeEntry.id, { mood: parseInt(e.target.value, 10) })}
-                    className="bg-transparent border border-warm-border dark:border-warm-border-dark rounded px-2 py-0.5 text-xs font-mono text-primary-text dark:text-white"
+                    className="bg-transparent border border-warm-border dark:border-warm-border-dark rounded px-2 py-0.5 text-xs tabular-nums text-primary-text dark:text-white"
                   >
                     {[1,2,3,4,5,6,7,8,9,10].map(m => (
                       <option key={m} value={m} className="bg-warm-card dark:bg-warm-card-dark">{m}/10</option>

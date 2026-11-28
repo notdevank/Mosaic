@@ -98,6 +98,9 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Run Unit & Sync Tests
+        run: npm run test:unit && npm run test:sync
+
       - name: Build Web Production Bundle
         run: npm run build:web
 

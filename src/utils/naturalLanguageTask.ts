@@ -1,11 +1,13 @@
 import { addDays, format } from 'date-fns';
-import { Priority } from '../types';
+import { Priority, RecurrenceRule } from '../types';
 
 export interface ParsedTaskInput {
   title: string;
   dueDate?: string; // YYYY-MM-DD
   dueTime?: string; // HH:mm
   priority: Priority;
+  areaHint?: string;
+  recurrence?: RecurrenceRule;
 }
 
 export function parseNaturalLanguageTask(input: string): ParsedTaskInput {
@@ -13,14 +15,38 @@ export function parseNaturalLanguageTask(input: string): ParsedTaskInput {
   let dueDate: string | undefined = undefined;
   let dueTime: string | undefined = undefined;
   let priority: Priority = 'medium';
+  let areaHint: string | undefined = undefined;
+  let recurrence: RecurrenceRule | undefined = undefined;
+
+  // Extract #area tags (e.g. #academics, #gym, #nutrition)
+  const tagMatch = text.match(/#([a-z0-9_-]+)/i);
+  if (tagMatch) {
+    areaHint = tagMatch[1].toLowerCase();
+    text = text.replace(tagMatch[0], '').trim();
+  }
+
+  // Extract recurrence patterns
+  if (/\b(every\s+weekday|weekdays)\b/i.test(text)) {
+    recurrence = { type: 'weekdays' };
+    text = text.replace(/\b(every\s+weekday|weekdays)\b/gi, '').trim();
+  } else if (/\b(every\s+day|daily)\b/i.test(text)) {
+    recurrence = { type: 'daily' };
+    text = text.replace(/\b(every\s+day|daily)\b/gi, '').trim();
+  } else if (/\b(every\s+week|weekly)\b/i.test(text)) {
+    recurrence = { type: 'weekly' };
+    text = text.replace(/\b(every\s+week|weekly)\b/gi, '').trim();
+  } else if (/\b(every\s+month|monthly)\b/i.test(text)) {
+    recurrence = { type: 'monthly' };
+    text = text.replace(/\b(every\s+month|monthly)\b/gi, '').trim();
+  }
 
   // Check priority keywords
-  if (/\b(urgent|p1|high priority|important)\b/i.test(text)) {
+  if (/\b(urgent|p1|high priority|important)\b/i.test(text) || /!high\b/i.test(text)) {
     priority = 'high';
-    text = text.replace(/\b(urgent|p1|high priority|important)\b/gi, '').trim();
-  } else if (/\b(low priority|p3|someday|minor)\b/i.test(text)) {
+    text = text.replace(/\b(urgent|p1|high priority|important)\b/gi, '').replace(/!high\b/gi, '').trim();
+  } else if (/\b(low priority|p3|someday|minor)\b/i.test(text) || /!low\b/i.test(text)) {
     priority = 'low';
-    text = text.replace(/\b(low priority|p3|someday|minor)\b/gi, '').trim();
+    text = text.replace(/\b(low priority|p3|someday|minor)\b/gi, '').replace(/!low\b/gi, '').trim();
   }
 
   const today = new Date();
@@ -50,13 +76,16 @@ export function parseNaturalLanguageTask(input: string): ParsedTaskInput {
     }
   }
 
-  // Check time formats (e.g. "at 6 PM", "at 18:00", "6pm", "9:30am")
-  const timeRegex = /\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
+  // Require an explicit time cue ("at 6", "6pm", "6:30am", "18:30") so plain numbers like "Read 20 pages" stay in the title.
+  const timeRegex = /\b(?:at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?|(\d{1,2}):(\d{2})\s*(am|pm)?|(\d{1,2})\s*(am|pm))\b/i;
   const match = text.match(timeRegex);
   if (match) {
-    let hour = parseInt(match[1], 10);
-    const minute = match[2] ? parseInt(match[2], 10) : 0;
-    const ampm = match[3] ? match[3].toLowerCase() : null;
+    const rawHour = match[1] ?? match[4] ?? match[7];
+    const rawMin = match[2] ?? match[5];
+    const rawAmpm = match[3] ?? match[6] ?? match[8];
+    let hour = parseInt(rawHour, 10);
+    const minute = rawMin ? parseInt(rawMin, 10) : 0;
+    const ampm = rawAmpm ? rawAmpm.toLowerCase() : null;
 
     if (ampm === 'pm' && hour < 12) hour += 12;
     if (ampm === 'am' && hour === 12) hour = 0;
@@ -68,12 +97,14 @@ export function parseNaturalLanguageTask(input: string): ParsedTaskInput {
   }
 
   // Clean trailing prepositions or extra whitespace
-  text = text.replace(/\s+(at|by|on)\s*$/i, '').trim();
+  text = text.replace(/\s{2,}/g, ' ').replace(/\s+(at|by|on)\s*$/i, '').trim();
 
   return {
-    title: text || input,
+    title: text || input.trim(),
     dueDate,
     dueTime,
     priority,
+    areaHint,
+    recurrence,
   };
 }

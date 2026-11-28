@@ -33,6 +33,11 @@ export const initialUserSettings: UserSettings = {
   greeting: 'Good day',
   pinEnabled: false,
   pinCode: '',
+  soundEnabled: true,
+  focusDefaults: {
+    focusMinutes: 25,
+    breakMinutes: 5
+  },
   homeSections: {
     schedule: true,
     tasks: true,
@@ -119,13 +124,14 @@ export const initialWorkoutPlans: WorkoutPlan[] = [
     ]
   }
 ];
+
 export const initialWorkoutLogs: WorkoutLog[] = [];
 export const initialPeople: Person[] = [];
 
 export const initialNutritionGoal: NutritionGoal = {
   targetDailyCalories: 2400,
   targetDailyProteinGrams: 140,
-  targetDailyWaterLiters: 3.0
+  targetDailyWaterLiters: 3,
 };
 
 export const initialMealLogs: MealLog[] = [];

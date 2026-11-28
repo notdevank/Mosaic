@@ -33,3 +33,6 @@ test-output.css
 
 # Arch packaging artifacts
 *.pkg.tar.*
+pkg/
+server/.mosaic-sync-store.json
+test-results/

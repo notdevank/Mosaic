@@ -1,5 +1,6 @@
 export { HomeView } from './HomeView';
 export { TodayView } from './TodayView';
+export { FocusView } from './FocusView';
 export { JournalView } from './JournalView';
 export { CalendarView } from './CalendarView';
 export { TasksView } from './TasksView';

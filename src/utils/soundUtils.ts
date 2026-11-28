@@ -1,6 +1,15 @@
 // Web Audio API Synthesizer for subtle, quiet completion chimes
 class SoundManager {
   private audioCtx: AudioContext | null = null;
+  private enabled = true;
+
+  setEnabled(value: boolean) {
+    this.enabled = value;
+  }
+
+  isEnabled(): boolean {
+    return this.enabled;
+  }
 
   private getContext(): AudioContext {
     if (!this.audioCtx) {
@@ -15,6 +24,7 @@ class SoundManager {
 
   // Play a quiet, elegant soft glass chime for tasks & habits
   playCompletionChime() {
+    if (!this.enabled) return;
     try {
       const ctx = this.getContext();
       const now = ctx.currentTime;
@@ -35,13 +45,14 @@ class SoundManager {
 
       osc.start(now);
       osc.stop(now + 0.25);
-    } catch (e) {
+    } catch {
       // Ignore audio policy restrictions
     }
   }
 
-  // Play a slightly richer, warmer triumph chime for goal completions
+  // Play a slightly richer, warmer triumph chime for goal & focus completions
   playGoalCompletionChime() {
+    if (!this.enabled) return;
     try {
       const ctx = this.getContext();
       const now = ctx.currentTime;
@@ -66,7 +77,7 @@ class SoundManager {
         osc.start(now + startDelay);
         osc.stop(now + startDelay + 0.45);
       });
-    } catch (e) {
+    } catch {
       // Ignore audio policy restrictions
     }
   }

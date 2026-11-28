@@ -19,13 +19,13 @@ const MUSCLE_OPTIONS: MuscleOption[] = [
 ];
 
 const FULL_DAY_NAMES: Record<string, string> = {
-  'MON': 'Monday',
-  'TUE': 'Tuesday',
-  'WED': 'Wednesday',
-  'THU': 'Thursday',
-  'FRI': 'Friday',
-  'SAT': 'Saturday',
-  'SUN': 'Sunday'
+  MON: 'Monday',
+  TUE: 'Tuesday',
+  WED: 'Wednesday',
+  THU: 'Thursday',
+  FRI: 'Friday',
+  SAT: 'Saturday',
+  SUN: 'Sunday',
 };
 
 export const WeeklySplitPlanner: React.FC = () => {
@@ -34,24 +34,34 @@ export const WeeklySplitPlanner: React.FC = () => {
   const [tempCustomFocus, setTempCustomFocus] = useState<string>('');
 
   const todayAbbr = new Date().toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
-  const dayNameMap: Record<string, string> = { 'MON': 'MON', 'TUE': 'TUE', 'WED': 'WED', 'THU': 'THU', 'FRI': 'FRI', 'SAT': 'SAT', 'SUN': 'SUN' };
+  const dayNameMap: Record<string, string> = {
+    MON: 'MON',
+    TUE: 'TUE',
+    WED: 'WED',
+    THU: 'THU',
+    FRI: 'FRI',
+    SAT: 'SAT',
+    SUN: 'SUN',
+  };
   const currentTodayKey = dayNameMap[todayAbbr] || 'MON';
 
-  const splitDays: WeeklySplitDay[] = weeklySplit && weeklySplit.length > 0 ? weeklySplit : [
-    { day: 'MON', muscleGroup: 'chest' },
-    { day: 'TUE', muscleGroup: 'back' },
-    { day: 'WED', muscleGroup: 'legs' },
-    { day: 'THU', muscleGroup: 'shoulders' },
-    { day: 'FRI', muscleGroup: 'arms' },
-    { day: 'SAT', muscleGroup: 'rest' },
-    { day: 'SUN', muscleGroup: 'rest' },
-  ];
+  const splitDays: WeeklySplitDay[] =
+    weeklySplit && weeklySplit.length > 0
+      ? weeklySplit
+      : [
+          { day: 'MON', muscleGroup: 'chest' },
+          { day: 'TUE', muscleGroup: 'back' },
+          { day: 'WED', muscleGroup: 'legs' },
+          { day: 'THU', muscleGroup: 'shoulders' },
+          { day: 'FRI', muscleGroup: 'arms' },
+          { day: 'SAT', muscleGroup: 'rest' },
+          { day: 'SUN', muscleGroup: 'rest' },
+        ];
 
-  const applyPreset = (type: 'ppl' | 'upper_lower' | 'bro' | 'rest') => {
-    let newSplit: { day: 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'; muscleGroup: MuscleGroup }[] = [];
-
-    if (type === 'ppl') {
-      newSplit = [
+  const applyPreset = (preset: 'ppl' | 'upper_lower' | 'bro' | 'rest') => {
+    let plan: WeeklySplitDay[] = [];
+    if (preset === 'ppl') {
+      plan = [
         { day: 'MON', muscleGroup: 'chest' },
         { day: 'TUE', muscleGroup: 'back' },
         { day: 'WED', muscleGroup: 'legs' },
@@ -60,8 +70,8 @@ export const WeeklySplitPlanner: React.FC = () => {
         { day: 'SAT', muscleGroup: 'legs' },
         { day: 'SUN', muscleGroup: 'rest' },
       ];
-    } else if (type === 'upper_lower') {
-      newSplit = [
+    } else if (preset === 'upper_lower') {
+      plan = [
         { day: 'MON', muscleGroup: 'chest' },
         { day: 'TUE', muscleGroup: 'legs' },
         { day: 'WED', muscleGroup: 'rest' },
@@ -70,8 +80,8 @@ export const WeeklySplitPlanner: React.FC = () => {
         { day: 'SAT', muscleGroup: 'arms' },
         { day: 'SUN', muscleGroup: 'rest' },
       ];
-    } else if (type === 'bro') {
-      newSplit = [
+    } else if (preset === 'bro') {
+      plan = [
         { day: 'MON', muscleGroup: 'chest' },
         { day: 'TUE', muscleGroup: 'back' },
         { day: 'WED', muscleGroup: 'shoulders' },
@@ -81,7 +91,7 @@ export const WeeklySplitPlanner: React.FC = () => {
         { day: 'SUN', muscleGroup: 'rest' },
       ];
     } else {
-      newSplit = [
+      plan = [
         { day: 'MON', muscleGroup: 'rest' },
         { day: 'TUE', muscleGroup: 'rest' },
         { day: 'WED', muscleGroup: 'rest' },
@@ -91,45 +101,41 @@ export const WeeklySplitPlanner: React.FC = () => {
         { day: 'SUN', muscleGroup: 'rest' },
       ];
     }
-
-    newSplit.forEach(d => updateWeeklySplitDay(d.day, d.muscleGroup));
+    plan.forEach((d) => updateWeeklySplitDay(d.day, d.muscleGroup));
   };
 
-  const handleStartEdit = (item: WeeklySplitDay) => {
-    if (editingDay === item.day) {
+  const handleEditClick = (dayItem: WeeklySplitDay) => {
+    if (editingDay === dayItem.day) {
       setEditingDay(null);
     } else {
-      setEditingDay(item.day);
-      setTempCustomFocus(item.customFocus || '');
+      setEditingDay(dayItem.day);
+      setTempCustomFocus(dayItem.customFocus || '');
     }
   };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      
-      {/* Top Presets Header */}
+      {/* Header & Presets */}
       <div className="bg-warm-card dark:bg-warm-card-dark p-5 rounded-2xl border border-warm-border dark:border-warm-border-dark space-y-4 shadow-xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-warm-border dark:border-warm-border-dark pb-3">
           <div>
             <h2 className="font-serif text-xl font-semibold text-primary-text dark:text-white">
               Weekly Workout Split
             </h2>
-            <p className="text-xs text-primary-secondary font-mono">
+            <p className="text-xs text-primary-secondary">
               7-Day training schedule and custom muscle group allocation
             </p>
           </div>
-
           <button
             onClick={() => applyPreset('ppl')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-warm-subtle dark:bg-warm-subtle-dark border border-warm-border dark:border-warm-border-dark text-xs font-mono text-primary-secondary hover:text-primary-text transition-quiet"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-warm-subtle dark:bg-warm-subtle-dark border border-warm-border dark:border-warm-border-dark text-xs text-primary-secondary hover:text-primary-text transition-quiet"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset PPL</span>
           </button>
         </div>
 
-        {/* Clean Presets */}
-        <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
+        <div className="flex items-center gap-2 flex-wrap text-xs">
           <span className="text-primary-secondary font-medium mr-1">Presets:</span>
           <button
             onClick={() => applyPreset('ppl')}
@@ -158,34 +164,30 @@ export const WeeklySplitPlanner: React.FC = () => {
         </div>
       </div>
 
-      {/* Minimalist 7-Day Table Card */}
+      {/* 7-Day Timetable List */}
       <div className="bg-warm-card dark:bg-warm-card-dark rounded-2xl border border-warm-border dark:border-warm-border-dark overflow-hidden shadow-xs">
-        
-        {/* Table Header */}
-        <div className="grid grid-cols-12 gap-4 px-5 py-3 bg-warm-subtle/60 dark:bg-warm-subtle-dark/60 border-b border-warm-border dark:border-warm-border-dark text-[10px] font-mono text-primary-secondary uppercase tracking-widest font-semibold">
+        <div className="grid grid-cols-12 gap-4 px-5 py-3 bg-warm-subtle/60 dark:bg-warm-subtle-dark/60 border-b border-warm-border dark:border-warm-border-dark text-[10px] text-primary-secondary uppercase tracking-widest font-semibold">
           <span className="col-span-3">Day</span>
           <span className="col-span-4">Target Muscle</span>
           <span className="col-span-4 hidden sm:block">Custom Focus / Notes</span>
           <span className="col-span-5 sm:col-span-1 text-right">Edit</span>
         </div>
 
-        {/* 7-Day Rows */}
         <div className="divide-y divide-warm-border dark:divide-warm-border-dark">
           {splitDays.map((item) => {
-            const muscleInfo = MUSCLE_OPTIONS.find(m => m.id === item.muscleGroup) || MUSCLE_OPTIONS[6];
+            const option = MUSCLE_OPTIONS.find((o) => o.id === item.muscleGroup) || MUSCLE_OPTIONS[6];
             const isToday = item.day === currentTodayKey;
             const isEditing = editingDay === item.day;
             const isRest = item.muscleGroup === 'rest';
 
             return (
               <div key={item.day} className="space-y-0">
-                <div 
+                <div
                   className={`grid grid-cols-12 gap-4 px-5 py-4 items-center transition-all duration-150 ${
                     isToday ? 'bg-sage-500/10' : 'hover:bg-warm-subtle/40 dark:hover:bg-warm-subtle-dark/40'
                   }`}
                 >
-                  {/* Day Name */}
-                  <div className="col-span-3 flex items-center gap-2 font-mono text-xs">
+                  <div className="col-span-3 flex items-center gap-2 text-xs">
                     <span className={`font-semibold ${isToday ? 'text-sage-600 dark:text-sage-400 font-bold' : 'text-primary-text dark:text-white'}`}>
                       {FULL_DAY_NAMES[item.day] || item.day}
                     </span>
@@ -196,26 +198,25 @@ export const WeeklySplitPlanner: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Muscle Badge */}
                   <div className="col-span-4">
-                    <span className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-mono font-medium ${
-                      isRest 
-                        ? 'bg-warm-subtle dark:bg-warm-subtle-dark text-primary-secondary border-warm-border dark:border-warm-border-dark'
-                        : 'bg-sage-500/10 text-sage-700 dark:text-sage-300 border-sage-500/30'
-                    }`}>
-                      {muscleInfo.label}
+                    <span
+                      className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-medium ${
+                        isRest
+                          ? 'bg-warm-subtle dark:bg-warm-subtle-dark text-primary-secondary border-warm-border dark:border-warm-border-dark'
+                          : 'bg-sage-500/10 text-sage-700 dark:text-sage-300 border-sage-500/30'
+                      }`}
+                    >
+                      {option.label}
                     </span>
                   </div>
 
-                  {/* Focus Summary / Custom Note */}
-                  <div className="col-span-4 hidden sm:block text-xs font-mono text-primary-secondary truncate">
+                  <div className="col-span-4 hidden sm:block text-xs text-primary-secondary truncate">
                     {item.customFocus || <span className="opacity-40 italic">Add focus note...</span>}
                   </div>
 
-                  {/* Edit Action Button */}
                   <div className="col-span-5 sm:col-span-1 text-right">
                     <button
-                      onClick={() => handleStartEdit(item)}
+                      onClick={() => handleEditClick(item)}
                       className={`p-1.5 rounded-lg border text-xs transition-quiet ${
                         isEditing
                           ? 'bg-sage-500 text-white border-sage-500'
@@ -228,47 +229,44 @@ export const WeeklySplitPlanner: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Inline Target & Custom Focus Selector Panel */}
                 {isEditing && (
                   <div className="px-5 py-4 bg-warm-subtle/80 dark:bg-warm-subtle-dark/80 border-t border-b border-warm-border dark:border-warm-border-dark animate-in fade-in duration-150 space-y-3">
-                    <div className="text-[11px] font-mono text-primary-secondary font-medium">
+                    <div className="text-[11px] text-primary-secondary font-medium">
                       Select target muscle for <strong>{FULL_DAY_NAMES[item.day]}</strong>:
                     </div>
-
                     <div className="flex flex-wrap gap-2">
-                      {MUSCLE_OPTIONS.map((m) => {
-                        const isSelected = item.muscleGroup === m.id;
-                        const isOptionRest = m.id === 'rest';
+                      {MUSCLE_OPTIONS.map((opt) => {
+                        const selected = item.muscleGroup === opt.id;
+                        const optRest = opt.id === 'rest';
                         return (
                           <button
-                            key={m.id}
+                            key={opt.id}
                             type="button"
                             onClick={() => {
-                              updateWeeklySplitDay(item.day, m.id, tempCustomFocus);
+                              updateWeeklySplitDay(item.day, opt.id, tempCustomFocus);
                             }}
-                            className={`px-3 py-1.5 rounded-xl border text-xs font-mono transition-all flex items-center gap-1.5 ${
-                              isSelected
+                            className={`px-3 py-1.5 rounded-xl border text-xs transition-all flex items-center gap-1.5 ${
+                              selected
                                 ? 'bg-sage-500 text-white border-sage-500 font-bold shadow-xs'
-                                : isOptionRest
-                                ? 'bg-warm-subtle dark:bg-warm-subtle-dark text-primary-secondary border-warm-border dark:border-warm-border-dark hover:border-sage-500'
-                                : 'bg-warm-card dark:bg-warm-card-dark text-primary-text dark:text-white border-warm-border dark:border-warm-border-dark hover:border-sage-500'
+                                : optRest
+                                  ? 'bg-warm-subtle dark:bg-warm-subtle-dark text-primary-secondary border-warm-border dark:border-warm-border-dark hover:border-sage-500'
+                                  : 'bg-warm-card dark:bg-warm-card-dark text-primary-text dark:text-white border-warm-border dark:border-warm-border-dark hover:border-sage-500'
                             }`}
                           >
-                            <span>{m.label}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5" />}
+                            <span>{opt.label}</span>
+                            {selected && <Check className="w-3.5 h-3.5" />}
                           </button>
                         );
                       })}
                     </div>
 
-                    {/* Custom Focus Note Input */}
                     <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <input
                         type="text"
                         value={tempCustomFocus}
                         onChange={(e) => setTempCustomFocus(e.target.value)}
                         placeholder="Custom focus note (e.g. Heavy Incline Bench & Triceps)..."
-                        className="flex-1 bg-warm-card dark:bg-warm-card-dark border border-warm-border dark:border-warm-border-dark rounded-xl px-3 py-1.5 text-xs font-mono text-primary-text dark:text-white focus:outline-none focus:border-sage-500"
+                        className="flex-1 bg-warm-card dark:bg-warm-card-dark border border-warm-border dark:border-warm-border-dark rounded-xl px-3 py-1.5 text-xs text-primary-text dark:text-white focus:outline-none focus:border-sage-500"
                       />
                       <button
                         type="button"
@@ -276,7 +274,7 @@ export const WeeklySplitPlanner: React.FC = () => {
                           updateWeeklySplitDay(item.day, item.muscleGroup, tempCustomFocus);
                           setEditingDay(null);
                         }}
-                        className="px-4 py-1.5 rounded-xl bg-sage-500 text-white text-xs font-mono font-bold hover:bg-sage-600 shadow-xs"
+                        className="px-4 py-1.5 rounded-xl bg-sage-500 text-white text-xs font-bold hover:bg-sage-600 shadow-xs"
                       >
                         Save Note
                       </button>
@@ -287,9 +285,7 @@ export const WeeklySplitPlanner: React.FC = () => {
             );
           })}
         </div>
-
       </div>
-
     </div>
   );
 };

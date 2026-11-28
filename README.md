@@ -1,6 +1,6 @@
 # Mosaic
 
-A local-first life workspace. Daily planning, tasks, habits, journaling, and domain tracking (academics, fitness, nutrition) in one calm, tactile app that never leaves your device.
+A local-first life workspace. Daily planning, tasks, Focus Studio, habits, Markdown journaling, and domain tracking (academics, fitness, nutrition, relationships) in one calm, tactile app that never leaves your device.
 
 Your data is 100% local. No accounts, no mandatory cloud, no telemetry.
 
@@ -21,17 +21,17 @@ Most productivity tools force a bad trade: spread your life across a dozen disco
 
 ## Screenshots
 
-| Home Dashboard | Journal & Markdown Studio |
+| Home Dashboard | Focus Studio |
 | :---: | :---: |
-| ![Dashboard](./public/screenshots/dashboard.png) | ![Journal](./public/screenshots/journal.png) |
+| ![Dashboard](./public/screenshots/dashboard.png) | ![Focus Studio](./public/screenshots/focus.png) |
 
-| Calendar View | Gym & Workout Studio |
+| Journal & Markdown Studio | Calendar View |
 | :---: | :---: |
-| ![Calendar](./public/screenshots/calendar.png) | ![Gym](./public/screenshots/gym.png) |
+| ![Journal](./public/screenshots/journal.png) | ![Calendar](./public/screenshots/calendar.png) |
 
-| Activity Heatmap |
-| :---: |
-| ![Heatmap](./public/screenshots/heatmap.png) |
+| Gym & Workout Studio | Activity Heatmap |
+| :---: | :---: |
+| ![Gym](./public/screenshots/gym.png) | ![Heatmap](./public/screenshots/heatmap.png) |
 
 ---
 
@@ -39,21 +39,23 @@ Most productivity tools force a bad trade: spread your life across a dozen disco
 
 ### Core workspace
 
-- **Editorial Dashboard** — Live clock, waking-day progress, customizable greeting, agenda preview, and a daily reflection card.
-- **Journal Studio** — Write and Read modes with live Markdown rendering, reading-time estimate, and mood tracking.
-- **Gym & Workout Studio** — Real-time set logging, weight and rep inputs, volume calculation, and a customizable 7-day split.
-- **Task Management** — Priority tags, due dates, subtasks, and quick capture.
-- **Calendar & Agenda** — Month, week, and day views that map tasks, events, and deadlines.
-- **Habit Tracking** — Daily check-ins, streaks, and completion history.
-- **Activity Heatmap** — A 365-day matrix across habits, study, workouts, and tasks.
-- **Inbox & Quick Capture** — Dump unprocessed thoughts, then convert them to tasks later.
+- **Editorial Dashboard** — Live clock, waking-day progress arc, customizable greeting, toggleable home modules, agenda preview, and a daily reflection card.
+- **Focus Studio & Header Pill** — Preset (15m / 25m / 50m / 90m) and custom focus or break timers, task linking, auto-logging to your Life Heatmap, and a persistent header timer pill across views (`Ctrl/⌘ + Shift + F`).
+- **Command Palette (`Ctrl/⌘ + K`)** — Search across tasks, goals, projects, courses, workouts, contacts, and logs, toggle themes, launch Focus Studio, or parse and create natural-language tasks inline.
+- **Journal Studio** — Write, Split, and Read modes with live Markdown rendering (including code blocks and task checkboxes), reading-time estimate, mood tracking, and one-click `.md` export.
+- **Task Management** — Natural-language parsing (`"Finish report at 6:30pm urgent #academics weekly"`), status workflow (`Todo`, `In Progress`, `Done`, `Cancelled`), recurring tasks, subtasks, and one-click Focus launch.
+- **Calendar & Agenda** — Month, week, and day views that map tasks, events, exams, and goal targets.
+- **Habit Tracking** — Weekly check-in matrix, active and best streaks, and completion history.
+- **Plan vs Reality & Reviews** — 7-day and 30-day intention-vs-logged-behavior comparisons, plus weekly/monthly reviews with `.md` export.
+- **Activity Heatmap** — A 365-day matrix across habits, study, focus sessions, workouts, and tasks.
+- **Inbox & Quick Capture (`Ctrl/⌘ + Shift + C`)** — Dump unprocessed thoughts and convert them into tasks later.
 
 ### Life modules
 
-- **Academics** — Course catalog, target GPA calculator, attendance counters, assignment deadlines, and a study session timer.
-- **Gym & Fitness** — Workout logger, volume metrics, and a weekly training split.
-- **Diet & Nutrition** — Meal logging, macro distribution (protein, carbs, fats), and hydration tracking.
-- **Communication** — Contact directory with relationship notes and follow-up reminders.
+- **Academics** — Course catalog, target GPA calculator, attendance counters, assignment deadlines, exam schedules, and a study session timer.
+- **Gym & Fitness** — Workout logger with automatic PR detection, body measurements, volume metrics, and a 7-day training split.
+- **Diet & Nutrition** — Meal logging, macro distribution (protein, carbs, fats), calorie targets, and hydration tracking.
+- **Communication** — Contact directory with interaction logs and follow-up reminders.
 
 ---
 
@@ -63,8 +65,9 @@ Mosaic is built local-first, with zero mandatory cloud dependencies.
 
 - **Desktop** — SQLite (`mosaic.db`) through the Tauri v2 runtime.
 - **Web & PWA** — Reactive state persisted with IndexedDB and `localStorage`.
+- **Optional Self-Hosted Sync** — Zero-dependency `server/sync-server.cjs` with Bearer token auth and durable JSON snapshot persistence, configurable inside **Settings → Multi-Device Sync**.
 - **Backup & restore** — One-click JSON snapshot export and import from Settings.
-- **Passcode** — Optional 4-digit PIN lock screen.
+- **Passcode & audio** — Optional 4-digit PIN lock screen and toggleable completion chimes.
 
 ---
 
@@ -76,7 +79,7 @@ Grab a prebuilt binary for your platform:
 | :--- | :--- | :--- |
 | macOS | [Universal .dmg](https://github.com/notdevank/Mosaic/releases/latest) | Apple Silicon & Intel |
 | Windows | [.exe installer](https://github.com/notdevank/Mosaic/releases/latest) | 64-bit |
-| Linux | [.AppImage / .deb](https://github.com/notdevank/Mosaic/releases/latest) | AppImage & Debian |
+| Linux | [.deb / .rpm / .AppImage](https://github.com/notdevank/Mosaic/releases/latest) | Debian, RPM & AppImage |
 | Arch Linux | `makepkg -si` via `PKGBUILD` | `pkg.tar.zst` |
 | Android / Mobile | PWA / APK | Progressive Web App & APK |
 
@@ -84,15 +87,15 @@ Grab a prebuilt binary for your platform:
 
 ## Tech Stack
 
-- **Frontend**: React 18, TypeScript 5, Vite 5
-- **Desktop**: Tauri v2 (Rust)
+- **Frontend**: React 18, TypeScript 5, Vite 5, Motion, cmdk, Sonner, NumberFlow
+- **Desktop**: Tauri v2 (Rust) + SQLite (`tauri-plugin-sql`)
 - **Styling**: Tailwind CSS 3 (warm monochrome + sage accents)
 - **State**: Zustand 4
 - **Icons**: Lucide React
 
 ---
 
-## Development
+## Development & Testing
 
 ```bash
 # Clone the repository
@@ -102,14 +105,20 @@ cd Mosaic
 # Install dependencies
 npm install
 
-# Start the web dev server
+# Start the web dev server (http://localhost:3000)
 npm run dev
 
 # Start the Tauri desktop app
 npm run tauri:dev
-```
 
-The web app runs at `http://localhost:3000`.
+# Run unit, sync-server, and headless browser E2E tests
+npm run test:unit
+npm run test:sync
+npm run test:e2e
+
+# Optional self-hosted sync server
+node server/sync-server.cjs
+```
 
 ---
 

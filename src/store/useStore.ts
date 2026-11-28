@@ -20,6 +20,7 @@ import {
   Exercise, 
   WorkoutPlan, 
   WorkoutLog, 
+  BodyMeasurement,
   Person, 
   InteractionLog, 
   UserSettings,
@@ -30,12 +31,17 @@ import {
   JournalEntry,
   ArchivedItem,
   SyncStatusType,
-  SyncSettings
+  SyncSettings,
+  RecurrenceRule,
+  FocusModeType,
+  FocusSessionState
 } from '../types';
+import { addDays, addWeeks, addMonths, parseISO, format } from 'date-fns';
 import { syncEngine } from '../services/syncEngine';
 import { supabaseSync } from '../services/supabaseSync';
 import { parseNaturalLanguageTask } from '../utils/naturalLanguageTask';
 import { triggerMosaicCompletionEffect } from '../utils/mosaicEffects';
+import { soundManager } from '../utils/soundUtils';
 import { 
   initialAreas, 
   initialUserSettings, 
@@ -58,11 +64,49 @@ import {
 } from './seedData';
 import { getTodayStr } from '../utils/dateUtils';
 
+function computeNextRecurrenceDate(dueDate: string | undefined, rule: RecurrenceRule): string {
+  let base: Date;
+  try {
+    base = dueDate ? parseISO(dueDate) : new Date();
+    if (Number.isNaN(base.getTime())) base = new Date();
+  } catch {
+    base = new Date();
+  }
+  const interval = Math.max(1, rule.interval || 1);
+  let next: Date;
+  switch (rule.type) {
+    case 'daily':
+    case 'custom':
+      next = addDays(base, interval);
+      break;
+    case 'weekdays': {
+      next = addDays(base, 1);
+      while (next.getDay() === 0 || next.getDay() === 6) {
+        next = addDays(next, 1);
+      }
+      break;
+    }
+    case 'weekly':
+      next = addWeeks(base, interval);
+      break;
+    case 'biweekly':
+      next = addWeeks(base, 2);
+      break;
+    case 'monthly':
+      next = addMonths(base, interval);
+      break;
+    default:
+      next = addDays(base, 1);
+  }
+  return format(next, 'yyyy-MM-dd');
+}
+
 interface State {
   // Navigation & Modals
   currentView: ViewType;
   selectedCustomAreaId?: string;
   isQuickCaptureOpen: boolean;
+  quickCaptureAreaId?: string;
   isGlobalSearchOpen: boolean;
   isNewAreaOpen: boolean;
   
@@ -85,11 +129,13 @@ interface State {
   courses: Course[];
   assignments: Assignment[];
   exams: Exam[];
+  studySessions: StudySession[];
 
   // Gym
   exercises: Exercise[];
   workoutPlans: WorkoutPlan[];
   workoutLogs: WorkoutLog[];
+  bodyMeasurements: BodyMeasurement[];
   weeklySplit: WeeklySplitDay[];
   updateWeeklySplitDay: (day: 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN', muscleGroup: MuscleGroup, customFocus?: string) => void;
 
@@ -103,7 +149,7 @@ interface State {
 
   // Navigation & UI Actions
   setCurrentView: (view: ViewType, customAreaId?: string) => void;
-  setQuickCaptureOpen: (open: boolean) => void;
+  setQuickCaptureOpen: (open: boolean, areaId?: string) => void;
   setGlobalSearchOpen: (open: boolean) => void;
   setNewAreaOpen: (open: boolean) => void;
   updateUserSettings: (settings: Partial<UserSettings>) => void;
@@ -116,13 +162,14 @@ interface State {
   deleteTask: (id: string) => void;
 
   // Journal Actions
-  addJournalEntry: (entry: Omit<JournalEntry, 'id' | 'createdAt'>) => void;
+  addJournalEntry: (entry: Omit<JournalEntry, 'id' | 'createdAt'>) => string;
   updateJournalEntry: (id: string, updates: Partial<JournalEntry>) => void;
   deleteJournalEntry: (id: string) => void;
 
   // Archive Actions
   archiveItem: (item: Omit<ArchivedItem, 'id' | 'archivedAt'>) => void;
   restoreArchivedItem: (id: string) => void;
+  deleteArchivedItem: (id: string) => void;
 
   // Event Actions
   addEvent: (event: Omit<CalendarEvent, 'id'>) => void;
@@ -131,8 +178,23 @@ interface State {
 
   // Habit Actions
   addHabit: (habit: Omit<Habit, 'id' | 'completionHistory'>) => void;
+  updateHabit: (id: string, updates: Partial<Habit>) => void;
   toggleHabitDate: (id: string, dateStr: string) => void;
   deleteHabit: (id: string) => void;
+
+  // Focus Session State & Actions
+  focusSession: FocusSessionState;
+  startFocusSession: (opts?: {
+    minutes?: number;
+    mode?: FocusModeType;
+    label?: string;
+    linkedTaskId?: string;
+    linkedAreaId?: string;
+  }) => void;
+  pauseFocusSession: () => void;
+  resumeFocusSession: () => void;
+  resetFocusSession: (minutes?: number, mode?: FocusModeType) => void;
+  completeFocusSession: (options?: { markTaskComplete?: boolean; elapsedSeconds?: number }) => void;
 
   // Goal Actions
   addGoal: (goal: Omit<Goal, 'id' | 'progress' | 'createdAt'>) => void;
@@ -164,8 +226,14 @@ interface State {
 
   // Academics Actions
   addCourse: (course: Omit<Course, 'id'>) => void;
+  updateCourse: (id: string, updates: Partial<Course>) => void;
+  deleteCourse: (id: string) => void;
   addAssignment: (assignment: Omit<Assignment, 'id'>) => void;
+  updateAssignment: (id: string, updates: Partial<Assignment>) => void;
+  deleteAssignment: (id: string) => void;
   addExam: (exam: Omit<Exam, 'id'>) => void;
+  updateExam: (id: string, updates: Partial<Exam>) => void;
+  deleteExam: (id: string) => void;
   recordStudySession: (courseId: string, durationMinutes: number, notes?: string) => void;
 
   // Gym Actions
@@ -173,11 +241,15 @@ interface State {
   addWorkoutPlan: (plan: Omit<WorkoutPlan, 'id'>) => void;
   recordWorkoutLog: (log: Omit<WorkoutLog, 'id'>) => void;
   deleteWorkoutLog: (id: string) => void;
+  addBodyMeasurement: (measurement: Omit<BodyMeasurement, 'id'>) => void;
+  deleteBodyMeasurement: (id: string) => void;
 
   // Communication Actions
   addPerson: (person: Omit<Person, 'id'>) => void;
   updatePerson: (id: string, updates: Partial<Person>) => void;
+  deletePerson: (id: string) => void;
   addInteractionLog: (personId: string, summary: string, channel: InteractionLog['channel']) => void;
+  deleteInteractionLog: (id: string) => void;
 
   // Diet & Nutrition Actions
   addMealLog: (meal: Omit<MealLog, 'id' | 'createdAt'>) => void;
@@ -190,6 +262,7 @@ interface State {
 
   // Reviews
   addReview: (review: Omit<Review, 'id' | 'createdAt'>) => void;
+  deleteReview: (id: string) => void;
 
   // Sync Actions
   syncStatus: SyncStatusType;
@@ -208,6 +281,7 @@ export const useStore = create<State>()(
       currentView: 'home',
       selectedCustomAreaId: undefined,
       isQuickCaptureOpen: false,
+      quickCaptureAreaId: undefined,
       isGlobalSearchOpen: false,
       isNewAreaOpen: false,
 
@@ -237,9 +311,11 @@ export const useStore = create<State>()(
       courses: initialCourses,
       assignments: initialAssignments,
       exams: initialExams,
+      studySessions: [],
       exercises: initialExercises,
       workoutPlans: initialWorkoutPlans,
       workoutLogs: initialWorkoutLogs,
+      bodyMeasurements: [],
       weeklySplit: [
         { day: 'MON', muscleGroup: 'chest' },
         { day: 'TUE', muscleGroup: 'back' },
@@ -256,6 +332,16 @@ export const useStore = create<State>()(
       interactionLogs: [],
       mealLogs: initialMealLogs,
       nutritionGoal: initialNutritionGoal,
+      focusSession: {
+        status: 'idle',
+        mode: 'focus',
+        durationSeconds: 25 * 60,
+        remainingSeconds: 25 * 60,
+        label: 'Deep Work',
+        completedSessionsToday: 0,
+        completedMinutesToday: 0,
+        lastSessionDate: getTodayStr(),
+      },
 
       // Sync State & Actions
       syncStatus: 'idle',
@@ -286,10 +372,14 @@ export const useStore = create<State>()(
 
       // Navigation & Modal Handlers
       setCurrentView: (view, customAreaId) => set({ currentView: view, selectedCustomAreaId: customAreaId }),
-      setQuickCaptureOpen: (open) => set({ isQuickCaptureOpen: open }),
+      setQuickCaptureOpen: (open, areaId) => set({ isQuickCaptureOpen: open, quickCaptureAreaId: open ? areaId : undefined }),
       setGlobalSearchOpen: (open) => set({ isGlobalSearchOpen: open }),
       setNewAreaOpen: (open) => set({ isNewAreaOpen: open }),
-      updateUserSettings: (updates) => set((s) => ({ userSettings: { ...s.userSettings, ...updates } })),
+      updateUserSettings: (updates) => set((s) => {
+        const nextSettings = { ...s.userSettings, ...updates };
+        soundManager.setEnabled(nextSettings.soundEnabled !== false);
+        return { userSettings: nextSettings };
+      }),
 
       // Task Handlers
       addTask: (taskData) => set((state) => {
@@ -304,6 +394,13 @@ export const useStore = create<State>()(
 
       parseAndAddTask: (input, options) => set((state) => {
         const parsed = parseNaturalLanguageTask(input);
+        const matchedArea = parsed.areaHint
+          ? state.areas.find(
+              (a) =>
+                a.id.toLowerCase() === parsed.areaHint ||
+                a.name.toLowerCase().includes(parsed.areaHint!)
+            )
+          : undefined;
         const newTask: Task = {
           id: `task-${Date.now()}`,
           title: parsed.title,
@@ -312,8 +409,9 @@ export const useStore = create<State>()(
           priority: options?.priority || parsed.priority || 'medium',
           status: 'todo',
           subtasks: options?.subtasks || [],
-          areaId: options?.areaId,
+          areaId: options?.areaId || matchedArea?.id,
           projectId: options?.projectId,
+          recurrence: options?.recurrence || parsed.recurrence,
           description: options?.description,
           createdAt: getTodayStr()
         };
@@ -321,15 +419,18 @@ export const useStore = create<State>()(
       }),
 
       // Journal Handlers
-      addJournalEntry: (entryData) => set((state) => {
+      addJournalEntry: (entryData) => {
         const newEntry: JournalEntry = {
           ...entryData,
           id: `journal-${Date.now()}`,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
-        return { journalEntries: [newEntry, ...(state.journalEntries || [])] };
-      }),
+        set((state) => ({
+          journalEntries: [newEntry, ...(state.journalEntries || [])]
+        }));
+        return newEntry.id;
+      },
 
       updateJournalEntry: (id, updates) => set((state) => ({
         journalEntries: (state.journalEntries || []).map((j) =>
@@ -355,6 +456,10 @@ export const useStore = create<State>()(
         archivedItems: (state.archivedItems || []).filter((item) => item.id !== id)
       })),
 
+      deleteArchivedItem: (id) => set((state) => ({
+        archivedItems: (state.archivedItems || []).filter((item) => item.id !== id)
+      })),
+
       updateTask: (id, updates) => set((state) => ({
         tasks: state.tasks.map((t) => (t.id === id ? { ...t, ...updates } : t))
       })),
@@ -367,9 +472,30 @@ export const useStore = create<State>()(
         const newStatus = isCompleted ? 'todo' : 'completed';
         const nowStr = new Date().toISOString();
 
-        const updatedTasks = state.tasks.map((t) =>
+        let updatedTasks = state.tasks.map((t) =>
           t.id === id ? { ...t, status: newStatus as any, completedAt: !isCompleted ? nowStr : undefined } : t
         );
+
+        // Spawn next occurrence for recurring tasks on completion
+        if (!isCompleted && task.recurrence && task.recurrence.type !== 'none') {
+          const nextDue = computeNextRecurrenceDate(task.dueDate, task.recurrence);
+          const withinUntil = !task.recurrence.untilDate || nextDue <= task.recurrence.untilDate;
+          const alreadyExists = updatedTasks.some(
+            (t) => t.status !== 'completed' && t.title === task.title && t.dueDate === nextDue
+          );
+          if (withinUntil && !alreadyExists) {
+            const nextTask: Task = {
+              ...task,
+              id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              status: 'todo',
+              dueDate: nextDue,
+              completedAt: undefined,
+              createdAt: getTodayStr(),
+              subtasks: task.subtasks.map((s) => ({ ...s, completed: false }))
+            };
+            updatedTasks = [nextTask, ...updatedTasks];
+          }
+        }
 
         // If completed, record an Activity entry & play subtle mosaic task completion effect
         let updatedActivities = state.activities;
@@ -432,6 +558,10 @@ export const useStore = create<State>()(
         ]
       })),
 
+      updateHabit: (id, updates) => set((state) => ({
+        habits: state.habits.map((h) => (h.id === id ? { ...h, ...updates } : h))
+      })),
+
       toggleHabitDate: (id, dateStr) => set((state) => {
         const habit = state.habits.find((h) => h.id === id);
         if (!habit) return state;
@@ -478,6 +608,151 @@ export const useStore = create<State>()(
           )
         };
       }),
+
+      // Focus Session Handlers
+      startFocusSession: (opts) => set((state) => {
+        const todayStr = getTodayStr();
+        const prev = state.focusSession;
+        const sameDay = prev.lastSessionDate === todayStr;
+        const mode: FocusModeType = opts?.mode || 'focus';
+        const defaultFocusMins = state.userSettings.focusDefaults?.focusMinutes || 25;
+        const defaultBreakMins = state.userSettings.focusDefaults?.breakMinutes || 5;
+        const fallbackMins = mode === 'focus' ? defaultFocusMins : mode === 'short_break' ? defaultBreakMins : 15;
+        const durationSeconds = Math.max(60, Math.round((opts?.minutes ?? fallbackMins) * 60));
+        const linkedTask = opts?.linkedTaskId ? state.tasks.find((t) => t.id === opts.linkedTaskId) : undefined;
+        const label = opts?.label?.trim() || linkedTask?.title || (mode === 'focus' ? 'Deep Work' : mode === 'short_break' ? 'Short Break' : 'Long Break');
+
+        return {
+          focusSession: {
+            status: 'running',
+            mode,
+            durationSeconds,
+            remainingSeconds: durationSeconds,
+            endTimestampMs: Date.now() + durationSeconds * 1000,
+            label,
+            linkedTaskId: opts?.linkedTaskId,
+            linkedAreaId: opts?.linkedAreaId || linkedTask?.areaId,
+            completedSessionsToday: sameDay ? prev.completedSessionsToday : 0,
+            completedMinutesToday: sameDay ? prev.completedMinutesToday : 0,
+            lastSessionDate: todayStr,
+          },
+        };
+      }),
+
+      pauseFocusSession: () => set((state) => {
+        const prev = state.focusSession;
+        if (prev.status !== 'running') return state;
+        const remainingSeconds = prev.endTimestampMs
+          ? Math.max(0, Math.ceil((prev.endTimestampMs - Date.now()) / 1000))
+          : prev.remainingSeconds;
+        return {
+          focusSession: {
+            ...prev,
+            status: 'paused',
+            remainingSeconds,
+            endTimestampMs: undefined,
+          },
+        };
+      }),
+
+      resumeFocusSession: () => set((state) => {
+        const prev = state.focusSession;
+        if (prev.status !== 'paused' || prev.remainingSeconds <= 0) return state;
+        return {
+          focusSession: {
+            ...prev,
+            status: 'running',
+            endTimestampMs: Date.now() + prev.remainingSeconds * 1000,
+          },
+        };
+      }),
+
+      resetFocusSession: (minutes, mode) => set((state) => {
+        const todayStr = getTodayStr();
+        const prev = state.focusSession;
+        const sameDay = prev.lastSessionDate === todayStr;
+        const nextMode = mode || prev.mode;
+        const defaultFocusMins = state.userSettings.focusDefaults?.focusMinutes || 25;
+        const defaultBreakMins = state.userSettings.focusDefaults?.breakMinutes || 5;
+        const fallbackMins = nextMode === 'focus' ? defaultFocusMins : nextMode === 'short_break' ? defaultBreakMins : 15;
+        const durationSeconds = Math.max(60, Math.round((minutes ?? fallbackMins) * 60));
+
+        return {
+          focusSession: {
+            ...prev,
+            status: 'idle',
+            mode: nextMode,
+            durationSeconds,
+            remainingSeconds: durationSeconds,
+            endTimestampMs: undefined,
+            completedSessionsToday: sameDay ? prev.completedSessionsToday : 0,
+            completedMinutesToday: sameDay ? prev.completedMinutesToday : 0,
+            lastSessionDate: todayStr,
+          },
+        };
+      }),
+
+      completeFocusSession: (options) => {
+        const state = get();
+        const prev = state.focusSession;
+        const todayStr = getTodayStr();
+        const sameDay = prev.lastSessionDate === todayStr;
+
+        const actualSeconds =
+          options?.elapsedSeconds !== undefined
+            ? options.elapsedSeconds
+            : prev.status === 'running' && prev.endTimestampMs
+              ? Math.max(0, prev.durationSeconds - Math.max(0, Math.ceil((prev.endTimestampMs - Date.now()) / 1000)))
+              : prev.durationSeconds - prev.remainingSeconds;
+
+        const loggedMinutes = Math.max(1, Math.round((actualSeconds > 0 ? actualSeconds : prev.durationSeconds) / 60));
+        const isFocusMode = prev.mode === 'focus';
+
+        let updatedActivities = state.activities;
+        if (isFocusMode) {
+          const nowStr = new Date().toISOString();
+          const newAct: Activity = {
+            id: `act-focus-${Date.now()}`,
+            type: prev.linkedAreaId === 'academics' ? 'study' : 'project_work',
+            title: `Focus: ${prev.label || 'Deep Work'}`,
+            timestamp: nowStr,
+            durationMinutes: loggedMinutes,
+            areaId: prev.linkedAreaId,
+            source: 'Focus Studio',
+          };
+          updatedActivities = [newAct, ...state.activities];
+        }
+
+        triggerMosaicCompletionEffect('goal');
+
+        const defaultFocusMins = state.userSettings.focusDefaults?.focusMinutes || 25;
+        const nextMode: FocusModeType = isFocusMode ? 'short_break' : 'focus';
+        const nextDuration = (nextMode === 'focus' ? defaultFocusMins : state.userSettings.focusDefaults?.breakMinutes || 5) * 60;
+
+        set({
+          activities: updatedActivities,
+          focusSession: {
+            status: 'idle',
+            mode: nextMode,
+            durationSeconds: nextDuration,
+            remainingSeconds: nextDuration,
+            endTimestampMs: undefined,
+            label: nextMode === 'focus' ? 'Deep Work' : 'Short Break',
+            linkedTaskId: undefined,
+            linkedAreaId: undefined,
+            completedSessionsToday: (sameDay ? prev.completedSessionsToday : 0) + (isFocusMode ? 1 : 0),
+            completedMinutesToday: (sameDay ? prev.completedMinutesToday : 0) + (isFocusMode ? loggedMinutes : 0),
+            lastSessionDate: todayStr,
+          },
+        });
+
+        if (options?.markTaskComplete && prev.linkedTaskId) {
+          const targetTask = get().tasks.find((t) => t.id === prev.linkedTaskId);
+          if (targetTask && targetTask.status !== 'completed') {
+            get().toggleTaskStatus(prev.linkedTaskId);
+          }
+        }
+      },
 
       // Goal Handlers
       addGoal: (goalData) => set((state) => ({
@@ -658,12 +933,36 @@ export const useStore = create<State>()(
         courses: [...state.courses, { ...courseData, id: `course-${Date.now()}` }]
       })),
 
+      updateCourse: (id, updates) => set((state) => ({
+        courses: state.courses.map((c) => (c.id === id ? { ...c, ...updates } : c))
+      })),
+
+      deleteCourse: (id) => set((state) => ({
+        courses: state.courses.filter((c) => c.id !== id)
+      })),
+
       addAssignment: (assignData) => set((state) => ({
         assignments: [{ ...assignData, id: `assign-${Date.now()}` }, ...state.assignments]
       })),
 
+      updateAssignment: (id, updates) => set((state) => ({
+        assignments: state.assignments.map((a) => (a.id === id ? { ...a, ...updates } : a))
+      })),
+
+      deleteAssignment: (id) => set((state) => ({
+        assignments: state.assignments.filter((a) => a.id !== id)
+      })),
+
       addExam: (examData) => set((state) => ({
         exams: [{ ...examData, id: `exam-${Date.now()}` }, ...state.exams]
+      })),
+
+      updateExam: (id, updates) => set((state) => ({
+        exams: state.exams.map((ex) => (ex.id === id ? { ...ex, ...updates } : ex))
+      })),
+
+      deleteExam: (id) => set((state) => ({
+        exams: state.exams.filter((ex) => ex.id !== id)
       })),
 
       recordStudySession: (courseId, durationMinutes, notes) => set((state) => {
@@ -681,8 +980,18 @@ export const useStore = create<State>()(
           source: 'Academic Study Timer'
         };
 
+        const session: StudySession = {
+          id: `study-${Date.now()}`,
+          courseId,
+          startTime: nowStr,
+          durationMinutes,
+          notes: notes?.trim() || undefined,
+          activityId: act.id
+        };
+
         return {
-          activities: [act, ...state.activities]
+          activities: [act, ...state.activities],
+          studySessions: [session, ...(state.studySessions || [])]
         };
       }),
 
@@ -723,6 +1032,14 @@ export const useStore = create<State>()(
         workoutLogs: state.workoutLogs.filter((w) => w.id !== id)
       })),
 
+      addBodyMeasurement: (mData) => set((state) => ({
+        bodyMeasurements: [{ ...mData, id: `bmeas-${Date.now()}` }, ...(state.bodyMeasurements || [])]
+      })),
+
+      deleteBodyMeasurement: (id) => set((state) => ({
+        bodyMeasurements: (state.bodyMeasurements || []).filter((m) => m.id !== id)
+      })),
+
       // Communication Actions
       addPerson: (personData) => set((state) => ({
         people: [{ ...personData, id: `person-${Date.now()}` }, ...state.people]
@@ -730,6 +1047,11 @@ export const useStore = create<State>()(
 
       updatePerson: (id, updates) => set((state) => ({
         people: state.people.map((p) => (p.id === id ? { ...p, ...updates } : p))
+      })),
+
+      deletePerson: (id) => set((state) => ({
+        people: state.people.filter((p) => p.id !== id),
+        interactionLogs: state.interactionLogs.filter((l) => l.personId !== id)
       })),
 
       addInteractionLog: (personId, summary, channel) => set((state) => {
@@ -749,6 +1071,10 @@ export const useStore = create<State>()(
           people: updatedPeople
         };
       }),
+
+      deleteInteractionLog: (id) => set((state) => ({
+        interactionLogs: state.interactionLogs.filter((l) => l.id !== id)
+      })),
 
       // Diet & Nutrition Actions
       addMealLog: (mealData) => set((state) => {
@@ -803,6 +1129,10 @@ export const useStore = create<State>()(
         ]
       })),
 
+      deleteReview: (id) => set((state) => ({
+        reviews: state.reviews.filter((r) => r.id !== id)
+      })),
+
       // Reset & Backup
       resetToSeedData: () => {
         const seedState = {
@@ -817,17 +1147,50 @@ export const useStore = create<State>()(
           projects: initialProjects,
           activities: initialActivities,
           dailyLogs: initialDailyLogs,
+          journalEntries: [
+            {
+              id: 'journal-welcome',
+              title: 'Welcome to Mosaic',
+              content: 'Mosaic is a calm, personal space designed to help you understand, organize, and reflect on your life. Write freely here whenever you wish.',
+              mood: 8,
+              tags: ['reflection', 'welcome'],
+              createdAt: new Date().toISOString()
+            }
+          ],
+          archivedItems: [],
           courses: initialCourses,
           assignments: initialAssignments,
           exams: initialExams,
+          studySessions: [],
           exercises: initialExercises,
           workoutPlans: initialWorkoutPlans,
           workoutLogs: initialWorkoutLogs,
+          bodyMeasurements: [],
+          weeklySplit: [
+            { day: 'MON' as const, muscleGroup: 'chest' as const },
+            { day: 'TUE' as const, muscleGroup: 'back' as const },
+            { day: 'WED' as const, muscleGroup: 'legs' as const },
+            { day: 'THU' as const, muscleGroup: 'shoulders' as const },
+            { day: 'FRI' as const, muscleGroup: 'arms' as const },
+            { day: 'SAT' as const, muscleGroup: 'rest' as const },
+            { day: 'SUN' as const, muscleGroup: 'rest' as const },
+          ],
           people: initialPeople,
+          interactionLogs: [],
           mealLogs: initialMealLogs,
           nutritionGoal: initialNutritionGoal,
           inbox: [],
-          reviews: []
+          reviews: [],
+          focusSession: {
+            status: 'idle' as const,
+            mode: 'focus' as const,
+            durationSeconds: 25 * 60,
+            remainingSeconds: 25 * 60,
+            label: 'Deep Work',
+            completedSessionsToday: 0,
+            completedMinutesToday: 0,
+            lastSessionDate: getTodayStr(),
+          }
         };
 
         set(seedState);
@@ -932,8 +1295,20 @@ export const useStore = create<State>()(
           areas,
           tasks,
           goals,
+          studySessions: state.studySessions || [],
+          bodyMeasurements: state.bodyMeasurements || [],
           mealLogs: state.mealLogs || initialMealLogs,
           nutritionGoal: state.nutritionGoal || initialNutritionGoal,
+          focusSession: state.focusSession || {
+            status: 'idle',
+            mode: 'focus',
+            durationSeconds: 25 * 60,
+            remainingSeconds: 25 * 60,
+            label: 'Deep Work',
+            completedSessionsToday: 0,
+            completedMinutesToday: 0,
+            lastSessionDate: today,
+          },
         };
       }
     }

@@ -2,7 +2,7 @@
 Name=Mosaic
 Comment=Personal Productivity Suite
 Exec=mosaic
-Icon=/home/devank/.local/share/icons/mosaic.png
+Icon=mosaic
 Terminal=false
 Type=Application
 Categories=Office;Utility;Productivity;

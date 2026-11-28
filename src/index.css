@@ -4,151 +4,224 @@
 
 @layer base {
   :root {
-    --bg-warm: #F8F7F3;
-    --text-primary: #191919;
-    --text-muted: #666666;
-    --accent-sage: #68735C;
-    --border-warm: #E6E4DC;
+    --bg-warm: #F6F3EC;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #ECE8DE;
+    --text-primary: #181816;
+    --text-muted: #5E5D57;
+    --accent-sage: #5E6B50;
+    --border-warm: #E3DFD3;
   }
 
   .dark {
-    --bg-warm: #0D0D0D;
-    --text-primary: #FFFFFF;
+    --bg-warm: #0A0A0C;
+    --bg-card: #131316;
+    --bg-subtle: #1B1B1F;
+    --text-primary: #F4F4F5;
     --text-muted: #A1A1AA;
     --accent-sage: #9BB088;
-    --border-warm: #2A2A2A;
+    --border-warm: #242429;
+  }
+
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
     background-color: var(--bg-warm);
     color: var(--text-primary);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
-/* Global Dark Mode High-Contrast Overrides */
-.dark .text-primary-text {
-  color: #FFFFFF !important;
-}
-
 .dark .text-primary-secondary {
-  color: #A1A1AA !important;
+  color: #A1A1AA;
 }
 
 .dark ::placeholder {
-  color: #71717A !important;
+  color: #71717A;
   opacity: 1;
 }
 
-.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 .dark textarea {
-  color: #FFFFFF !important;
-  background-color: #1E1E22 !important;
-  border-color: #2C2C32 !important;
-  background-image: none !important;
+  color: #F4F4F5;
+  background-color: #18181B;
+  border-color: #27272A;
 }
 
 select {
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  appearance: none !important;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e") !important;
-  background-repeat: no-repeat !important;
-  background-position: right 0.75rem center !important;
-  background-size: 0.9em !important;
-  padding-right: 2rem !important;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E5D57' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 0.85em;
+  padding-right: 1.9rem;
 }
 
 .dark select {
-  color: #FFFFFF !important;
-  background-color: #1E1E22 !important;
-  border-color: #2C2C32 !important;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239BB088' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e") !important;
-  background-repeat: no-repeat !important;
+  color: #F4F4F5;
+  background-color: #18181B;
+  border-color: #27272A;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239BB088' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
 }
 
 select option {
-  background-color: #F8F7F3;
-  color: #191919;
+  background-color: #F6F3EC;
+  color: #181816;
 }
 
 .dark select option {
-  background-color: #1E1E22 !important;
-  color: #FFFFFF !important;
+  background-color: #18181B;
+  color: #F4F4F5;
 }
 
-.dark input:focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent-sage);
+  box-shadow: 0 0 0 3px rgba(94, 107, 80, 0.14);
+  outline: none;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
 .dark textarea:focus,
 .dark select:focus {
-  border-color: #9BB088 !important;
+  box-shadow: 0 0 0 3px rgba(155, 176, 136, 0.16);
 }
 
-/* Eliminate browser click focus rings while preserving keyboard focus */
+/* Bespoke sage range sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  cursor: pointer;
+}
+
+input[type="range"].mosaic-slider {
+  background: linear-gradient(
+    to right,
+    var(--accent-sage) 0%,
+    var(--accent-sage) var(--slider-pct, 50%),
+    var(--bg-subtle) var(--slider-pct, 50%),
+    var(--bg-subtle) 100%
+  );
+  transition: background 120ms ease;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--accent-sage);
+  border: 2.5px solid var(--bg-card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 5px rgba(94, 107, 80, 0.16);
+}
+
+.dark input[type="range"]::-webkit-slider-thumb:hover {
+  box-shadow: 0 0 0 5px rgba(155, 176, 136, 0.18);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--accent-sage);
+  border: 2.5px solid var(--bg-card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+}
+
+input[type="range"]::-moz-range-thumb:hover {
+  transform: scale(1.14);
+}
+
+/* Preserve visible keyboard focus without click outline artifacts */
 button {
-  outline: none !important;
+  outline: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-button:focus {
-  outline: none !important;
-  box-shadow: none !important;
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-sage);
+  outline-offset: 2px;
 }
 
-button:focus-visible {
-  outline: 2px solid #9BB088 !important;
-  outline-offset: 2px !important;
-}
-
-/* Custom scrollbars - quiet & subtle */
+/* Quiet custom scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(133, 133, 133, 0.2);
-  border-radius: 3px;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(104, 115, 92, 0.4);
+  background: rgba(94, 107, 80, 0.45);
 }
 
-/* Smooth micro-transitions */
+/* Fluid transitions */
 .transition-quiet {
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Base card styling */
+/* Elevated tactile surfaces */
 .mosaic-card {
-  @apply bg-warm-card dark:bg-warm-card-dark border border-warm-border dark:border-warm-border-dark rounded-xl p-4 transition-quiet;
+  @apply bg-warm-card dark:bg-warm-card-dark border border-warm-border dark:border-warm-border-dark rounded-2xl p-5 transition-quiet shadow-subtle dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)];
 }
 
 .mosaic-row {
-  @apply flex items-center justify-between py-2.5 px-3 rounded-lg hover:bg-warm-subtle dark:hover:bg-warm-subtle-dark transition-quiet;
+  @apply flex items-center justify-between py-2.5 px-3 rounded-xl hover:bg-warm-subtle/80 dark:hover:bg-warm-subtle-dark/80 transition-quiet;
 }
 
-/* Sidebar active indicator slide-in */
-@keyframes slideInLeft {
+@keyframes mosaicFadeIn {
   from {
-    transform: translateY(-50%) scaleY(0);
     opacity: 0;
+    transform: translateY(4px);
   }
   to {
-    transform: translateY(-50%) scaleY(1);
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
-/* Subtle pulse for inbox badge */
-@keyframes pulse-subtle {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.05);
+.animate-in {
+  animation: mosaicFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

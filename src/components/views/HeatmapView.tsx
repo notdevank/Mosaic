@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { motion } from 'motion/react';
 import { Calendar, Flame, Award, Trash2 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { getPastYearDays, formatShortDate, calculateStreak } from '../../utils/dateUtils';
@@ -82,36 +83,37 @@ export const HeatmapView: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-warm-border dark:border-warm-border-dark pb-4">
         <div>
           <h1 className="font-serif text-2xl font-medium text-primary-text dark:text-primary-text-dark">Activity Heatmap</h1>
-          <p className="text-xs text-primary-secondary dark:text-stone-300 mt-0.5 font-mono">
+          <p className="text-xs text-primary-secondary dark:text-primary-secondary-dark mt-0.5">
             Consistency matrix across study, gym, habits, and tasks
           </p>
         </div>
 
         {/* Filter Area Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-warm-subtle dark:bg-warm-subtle-dark rounded-xl border border-warm-border/50 dark:border-warm-border-dark/50 overflow-x-auto max-w-full">
-          <button
-            onClick={() => setSelectedAreaFilter('all')}
-            className={`px-3 py-1 text-xs font-medium rounded-lg uppercase tracking-wider transition-quiet ${
-              selectedAreaFilter === 'all' 
-                ? 'bg-warm-card dark:bg-warm-card-dark text-sage-600 dark:text-sage-300 font-bold shadow-subtle' 
-                : 'text-primary-secondary dark:text-zinc-400 hover:text-primary-text dark:hover:text-white'
-            }`}
-          >
-            All Activity
-          </button>
-          {areas.map((area) => (
-            <button
-              key={area.id}
-              onClick={() => setSelectedAreaFilter(area.id)}
-              className={`px-3 py-1 text-xs font-medium rounded-lg uppercase tracking-wider transition-quiet ${
-                selectedAreaFilter === area.id 
-                  ? 'bg-warm-card dark:bg-warm-card-dark text-sage-600 dark:text-sage-300 font-bold shadow-subtle' 
-                  : 'text-primary-secondary dark:text-zinc-400 hover:text-primary-text dark:hover:text-white'
-              }`}
-            >
-              {area.name}
-            </button>
-          ))}
+        <div className="flex items-center gap-1 p-1 bg-warm-subtle dark:bg-warm-subtle-dark rounded-xl border border-warm-border/50 dark:border-warm-border-dark/50 overflow-x-auto max-w-full">
+          {[{ id: 'all', name: 'All Activity' }, ...areas].map((tab) => {
+            const isActive = selectedAreaFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSelectedAreaFilter(tab.id)}
+                className={`relative px-3 py-1 text-xs font-medium rounded-lg whitespace-nowrap transition-quiet ${
+                  isActive
+                    ? 'text-sage-600 dark:text-sage-300 font-semibold'
+                    : 'text-primary-secondary dark:text-primary-secondary-dark hover:text-primary-text dark:hover:text-primary-text-dark'
+                }`}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="heatmap-area-pill"
+                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                    className="absolute inset-0 rounded-lg bg-warm-card dark:bg-warm-card-dark shadow-subtle"
+                  />
+                )}
+                <span className="relative z-10">{tab.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -122,10 +124,10 @@ export const HeatmapView: React.FC = () => {
             <Calendar className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xl font-serif font-medium text-primary-text dark:text-primary-text-dark">
+            <div className="text-xl font-serif font-medium text-primary-text dark:text-primary-text-dark tabular-nums">
               {activeDaysCount} Days
             </div>
-            <div className="text-xs text-primary-secondary dark:text-stone-300 font-mono">Active past 365 days</div>
+            <div className="text-xs text-primary-secondary dark:text-primary-secondary-dark">Active past 365 days</div>
           </div>
         </div>
 
@@ -134,10 +136,10 @@ export const HeatmapView: React.FC = () => {
             <Flame className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xl font-serif font-medium text-primary-text dark:text-primary-text-dark">
+            <div className="text-xl font-serif font-medium text-primary-text dark:text-primary-text-dark tabular-nums">
               {currentStreak} Days
             </div>
-            <div className="text-xs text-primary-secondary dark:text-stone-300 font-mono">Current active streak</div>
+            <div className="text-xs text-primary-secondary dark:text-primary-secondary-dark">Current active streak</div>
           </div>
         </div>
 
@@ -146,21 +148,21 @@ export const HeatmapView: React.FC = () => {
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xl font-serif font-medium text-primary-text dark:text-primary-text-dark">
+            <div className="text-xl font-serif font-medium text-primary-text dark:text-primary-text-dark tabular-nums">
               {bestStreak} Days
             </div>
-            <div className="text-xs text-primary-secondary dark:text-stone-300 font-mono">Best active streak</div>
+            <div className="text-xs text-primary-secondary dark:text-primary-secondary-dark">Best active streak</div>
           </div>
         </div>
       </div>
 
-      {/* Modern Full-Width Heatmap Card */}
+      {/* Contribution Matrix */}
       <div className="mosaic-card p-6 space-y-4">
-        <div className="flex items-center justify-between text-xs font-mono text-primary-secondary dark:text-stone-300">
-          <span className="font-semibold uppercase tracking-wider text-[11px]">Past 365 Days</span>
+        <div className="flex items-center justify-between text-xs text-primary-secondary dark:text-primary-secondary-dark">
+          <span className="font-semibold text-xs tabular-nums">Past 365 Days</span>
           <div className="flex items-center gap-1.5 text-[10px]">
             <span>Less</span>
-            <span className="w-3 h-3 rounded-[3px] bg-warm-subtle dark:bg-[#1A1A1E]" />
+            <span className="w-3 h-3 rounded-[3px] bg-warm-subtle dark:bg-warm-subtle-dark border border-warm-border/50 dark:border-warm-border-dark/60" />
             <span className="w-3 h-3 rounded-[3px] bg-sage-500/30" />
             <span className="w-3 h-3 rounded-[3px] bg-sage-500/60" />
             <span className="w-3 h-3 rounded-[3px] bg-sage-500" />
@@ -169,42 +171,41 @@ export const HeatmapView: React.FC = () => {
           </div>
         </div>
 
-        {/* Clean Month Headers */}
-        <div className="grid grid-cols-12 text-[11px] font-mono text-primary-secondary dark:text-stone-400 pl-6 text-center">
+        {/* Month Labels */}
+        <div className="grid grid-cols-12 text-[11px] text-primary-secondary dark:text-primary-secondary-dark pl-6 text-center">
           {months.map((m) => (
             <span key={m}>{m}</span>
           ))}
         </div>
 
-        {/* Full Width Grid with Mon/Wed/Fri labels */}
+        {/* Matrix Grid */}
         <div className="flex items-center gap-3">
-          {/* Day of week labels */}
-          <div className="flex flex-col justify-between text-[10px] font-mono text-primary-secondary dark:text-stone-400 h-28 py-0.5 select-none shrink-0 w-4">
+          <div className="flex flex-col justify-between text-[10px] text-primary-secondary dark:text-primary-secondary-dark h-28 py-0.5 select-none shrink-0 w-4">
             <span>Mon</span>
             <span>Wed</span>
             <span>Fri</span>
           </div>
 
-          {/* 53 Columns spanning 100% width cleanly */}
           <div className="flex-1 grid grid-flow-col auto-cols-fr gap-1">
-            {weeks.map((week, colIdx) => (
-              <div key={colIdx} className="flex flex-col gap-1">
+            {weeks.map((week, wIndex) => (
+              <div key={wIndex} className="flex flex-col gap-1">
                 {week.map((day) => {
-                  const dayStr = format(day, 'yyyy-MM-dd');
-                  const intensity = getDayIntensity(dayStr);
+                  const dateStr = format(day, 'yyyy-MM-dd');
+                  const intensity = getDayIntensity(dateStr);
 
-                  let colorStyle = 'bg-warm-subtle dark:bg-[#1A1A1E] hover:bg-warm-border dark:hover:bg-[#25252A]';
-                  if (intensity === 1) colorStyle = 'bg-sage-500/30 hover:bg-sage-500/40';
-                  if (intensity === 2) colorStyle = 'bg-sage-500/60 hover:bg-sage-500/70';
-                  if (intensity === 3) colorStyle = 'bg-sage-500 hover:bg-sage-600';
-                  if (intensity === 4) colorStyle = 'bg-sage-400 hover:bg-sage-300 shadow-xs';
+                  let cellClass =
+                    'bg-warm-subtle dark:bg-warm-subtle-dark hover:bg-warm-border dark:hover:bg-warm-border-dark';
+                  if (intensity === 1) cellClass = 'bg-sage-500/30 hover:bg-sage-500/40';
+                  else if (intensity === 2) cellClass = 'bg-sage-500/60 hover:bg-sage-500/70';
+                  else if (intensity === 3) cellClass = 'bg-sage-500 hover:bg-sage-600';
+                  else if (intensity === 4) cellClass = 'bg-sage-400 hover:bg-sage-300 shadow-xs';
 
                   return (
                     <button
-                      key={dayStr}
-                      onClick={() => setSelectedDayDetail(dayStr)}
-                      className={`w-full aspect-square rounded-[3px] transition-all duration-150 hover:scale-125 hover:z-10 focus:outline-none ${colorStyle}`}
-                      title={`${formatShortDate(dayStr)}: ${intensity > 0 ? `${intensity} activities` : 'No activity'}`}
+                      key={dateStr}
+                      onClick={() => setSelectedDayDetail(dateStr)}
+                      className={`w-full aspect-square rounded-[3px] transition-all duration-150 hover:scale-125 hover:z-10 focus:outline-none ${cellClass}`}
+                      title={`${formatShortDate(dateStr)}: ${intensity > 0 ? `${intensity} activities` : 'No activity'}`}
                     />
                   );
                 })}
@@ -214,7 +215,7 @@ export const HeatmapView: React.FC = () => {
         </div>
       </div>
 
-      {/* Selected Day Detail Drawer */}
+      {/* Selected Day Inspection Drawer */}
       {selectedDayDetail && (
         <div className="mosaic-card p-5 space-y-3 animate-in fade-in duration-150 border-sage-500/40">
           <div className="flex items-center justify-between border-b border-warm-border dark:border-warm-border-dark pb-2">
@@ -223,36 +224,48 @@ export const HeatmapView: React.FC = () => {
             </span>
             <button
               onClick={() => setSelectedDayDetail(null)}
-              className="text-xs text-primary-secondary dark:text-stone-300 hover:text-primary-text dark:hover:text-white"
+              className="text-xs text-primary-secondary dark:text-primary-secondary-dark hover:text-primary-text dark:hover:text-primary-text-dark"
             >
               Close
             </button>
           </div>
 
           <div className="space-y-2 text-xs">
-            {activities.filter(a => a.timestamp.startsWith(selectedDayDetail)).length === 0 && !dailyLogs[selectedDayDetail]?.freeformNote && (
-              <p className="text-primary-secondary dark:text-stone-400 italic py-2">No activity recorded on this day.</p>
-            )}
+            {activities.filter(a => a.timestamp.startsWith(selectedDayDetail)).length === 0 &&
+              !dailyLogs[selectedDayDetail]?.freeformNote && (
+                <p className="text-primary-secondary dark:text-primary-secondary-dark italic py-2">
+                  No activity recorded on this day.
+                </p>
+              )}
 
-            {activities.filter(a => a.timestamp.startsWith(selectedDayDetail)).map((act) => (
-              <div key={act.id} className="group p-2.5 rounded-xl bg-warm-subtle dark:bg-warm-subtle-dark border border-warm-border/50 dark:border-warm-border-dark flex items-center justify-between">
-                <span className="text-primary-text dark:text-primary-text-dark font-medium">{act.title}</span>
-                <div className="flex items-center gap-2">
-                  {act.durationMinutes > 0 && <span className="font-mono text-primary-secondary dark:text-stone-300">{act.durationMinutes}m</span>}
-                  <button
-                    onClick={() => deleteActivity(act.id)}
-                    className="p-1 text-primary-secondary dark:text-stone-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-quiet"
-                    title="Delete activity"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+            {activities
+              .filter(a => a.timestamp.startsWith(selectedDayDetail))
+              .map(a => (
+                <div
+                  key={a.id}
+                  className="group p-2.5 rounded-xl bg-warm-subtle dark:bg-warm-subtle-dark border border-warm-border/50 dark:border-warm-border-dark flex items-center justify-between"
+                >
+                  <span className="text-primary-text dark:text-primary-text-dark font-medium">{a.title}</span>
+                  <div className="flex items-center gap-2">
+                    {a.durationMinutes > 0 && (
+                      <span className="tabular-nums text-primary-secondary dark:text-primary-secondary-dark">
+                        {a.durationMinutes}m
+                      </span>
+                    )}
+                    <button
+                      onClick={() => deleteActivity(a.id)}
+                      className="p-1 text-primary-secondary dark:text-primary-secondary-dark hover:text-red-500 opacity-0 group-hover:opacity-100 transition-quiet"
+                      title="Delete activity"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
 
             {dailyLogs[selectedDayDetail]?.freeformNote && (
               <div className="p-3 rounded-xl bg-sage-500/10 dark:bg-sage-500/20 border border-sage-500/30 italic text-sage-800 dark:text-sage-200">
-                "{dailyLogs[selectedDayDetail].freeformNote}"
+                &quot;{dailyLogs[selectedDayDetail].freeformNote}&quot;
               </div>
             )}
           </div>

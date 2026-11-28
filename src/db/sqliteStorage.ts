@@ -4,10 +4,18 @@ import { StateStorage } from 'zustand/middleware';
 let dbInstance: Database | null = null;
 let isInitAttempted = false;
 
-// Initialize SQLite database instance
+// Initialize SQLite database instance (only inside Tauri runtime)
 export async function getSQLiteDB(): Promise<Database | null> {
   if (dbInstance) return dbInstance;
   if (isInitAttempted) return null;
+
+  const isTauri =
+    typeof window !== 'undefined' &&
+    Boolean((window as any).__TAURI_INTERNALS__ || (window as any).__TAURI__);
+  if (!isTauri) {
+    isInitAttempted = true;
+    return null;
+  }
 
   try {
     // Connect to sqlite:mosaic.db stored in ~/.local/share/mosaic/mosaic.db

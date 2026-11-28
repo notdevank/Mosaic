@@ -127,13 +127,13 @@ jobs:
           cache: 'npm'
 
       - name: Setup Java 17 JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Rust Stable & Android Targets
         uses: dtolnay/rust-toolchain@stable
